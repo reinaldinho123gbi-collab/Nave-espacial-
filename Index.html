@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Protótipo Espacial</title>
+<style>body{margin:0;overflow:hidden;background:#000}#hud{position:fixed;top:12px;left:12px;color:#fff;font:bold 20px sans-serif}</style></head>
+<body><div id="hud"></div>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a0a2a);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,300);
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.appendChild(r.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x4444aa,1.2));
+const sun=new THREE.DirectionalLight(0xffeecc,1.5);sun.position.set(5,10,5);scene.add(sun);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,flatShading:true});
+const ship=new THREE.Group();
+const body=new THREE.Mesh(new THREE.ConeGeometry(0.7,2.5,6),mat(0x44ccff));body.rotation.x=-Math.PI/2;ship.add(body);
+const wing=new THREE.Mesh(new THREE.BoxGeometry(3,0.1,0.8),mat(0xffaa22));wing.position.z=0.6;ship.add(wing);
+scene.add(ship);
+const starGeo=new THREE.BufferGeometry();const sp=[];
+for(let i=0;i<600;i++)sp.push((Math.random()-.5)*200,(Math.random()-.5)*200,-Math.random()*250);
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:0.6})));
+let bullets=[],enemies=[],score=0,life=5,over=false,cool=0,spawn=0;
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR'&&over)reset()});addEventListener('keyup',e=>keys[e.code]=false);
+function reset(){[...bullets,...enemies].forEach(o=>scene.remove(o));bullets=[];enemies=[];score=0;life=5;over=false;ship.position.set(0,0,0)}
+const clock=new THREE.Clock();
+function loop(){
+ requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),0.05);
+ if(!over){
+  const sp=14*dt;
+  if(keys.ArrowLeft||keys.KeyA)ship.position.x-=sp;
+  if(keys.ArrowRight||keys.KeyD)ship.position.x+=sp;
+  if(keys.ArrowUp||keys.KeyW)ship.position.y+=sp;
+  if(keys.ArrowDown||keys.KeyS)ship.position.y-=sp;
+  ship.position.x=THREE.MathUtils.clamp(ship.position.x,-12,12);
+  ship.position.y=THREE.MathUtils.clamp(ship.position.y,-7,7);
+  ship.rotation.z=-(keys.ArrowRight||keys.KeyD?1:keys.ArrowLeft||keys.KeyA?-1:0)*0.4;
+  cool-=dt;
+  if(keys.Space&&cool<=0){cool=0.2;const b=new THREE.Mesh(new THREE.SphereGeometry(0.2),new THREE.MeshBasicMaterial({color:0xffff44}));b.position.copy(ship.position);b.position.z-=1.5;scene.add(b);bullets.push(b)}
+  spawn-=dt;
+  if(spawn<=0){spawn=Math.max(0.4,1.2-score/400);const e=new THREE.Mesh(new THREE.IcosahedronGeometry(1,0),mat(0xff4466));e.position.set((Math.random()-.5)*24,(Math.random()-.5)*14,-120);scene.add(e);enemies.push(e)}
+  bullets.forEach(b=>b.position.z-=80*dt);
+  enemies.forEach(e=>{e.position.z+=(30+score/20)*dt;e.rotation.x+=dt;e.rotation.y+=dt});
+  for(const e of enemies){
+   for(const b of bullets){if(e.parent&&b.parent&&e.position.distanceTo(b.position)<1.4){scene.remove(e);scene.remove(b);score+=10}}
+   if(e.parent&&e.position.distanceTo(ship.position)<1.8){scene.remove(e);life--}
+   if(e.parent&&e.position.z>10){scene.remove(e);life--}
+  }
+  bullets=bullets.filter(b=>b.parent&&b.position.z>-130);enemies=enemies.filter(e=>e.parent);
+  if(life<=0)over=true;
+ }
+ cam.position.set(ship.position.x*0.6,ship.position.y*0.6+3,9);cam.lookAt(ship.position.x*0.6,ship.position.y*0.6,-10);
+ document.getElementById('hud').textContent=over?'Fim de jogo! Pontos: '+score+' (R reinicia)':'Pontos: '+score+'  Vidas: '+life;
+ r.render(scene,cam);
+}
+loop();
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});
+</script></body></html>
